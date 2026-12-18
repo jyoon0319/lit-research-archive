@@ -55,6 +55,11 @@ export default function App() {
   const [topics, setTopics] = useState([]);
   const [showTopicForm, setShowTopicForm] = useState(false);
   const [editingTopicId, setEditingTopicId] = useState(null);
+  const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
+  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState('');
+  const [aiError, setAiError] = useState('');
   const [topicForm, setTopicForm] = useState({
     title: '',
     stage: '자료수집',
@@ -297,6 +302,83 @@ export default function App() {
     } catch (err) {
       console.error('연구주제 삭제 오류:', err);
       alert('삭제 권한이 없거나 오류가 발생했습니다.');
+    }
+  };
+
+  const handleSaveApiKey = (val) => {
+    setGeminiApiKey(val);
+    localStorage.setItem('gemini_api_key', val.trim());
+  };
+
+  const handleAnalyzeWithAI = async () => {
+    if (!isAdmin) return;
+    if (!geminiApiKey.trim()) {
+      setShowApiKeyInput(true);
+      setAiError('먼저 Gemini API 키를 입력해 주세요.');
+      return;
+    }
+
+    setAiLoading(true);
+    setAiError('');
+    setAiResult('');
+
+    const summaryPayload = {
+      topics: topics.map((t) => ({
+        title: t.title,
+        stage: t.stage,
+        progress: t.progress,
+        paperStatus: t.paperStatus,
+        nextTask: t.nextTask,
+      })),
+      archives: archives.slice(0, 15).map((a) => ({
+        title: a.title,
+        tags: a.tags,
+        summary: a.summary,
+      })),
+      ideas: ideas.slice(0, 15).map((i) => ({
+        title: i.title,
+        status: i.status,
+        content: i.content,
+      })),
+    };
+
+    const prompt = `당신은 영어학 연구실의 전속 연구 조교 AI입니다. 아래 연구실의 현재 연구주제, 축적된 연구 자료, 아이디어 노트를 분석하여 한국어로 간결하고 실용적인 보고서를 작성해 주세요.
+
+1. **현재 연구 진행상황 종합 진단** (2~3문장)
+2. **우선 처리할 후속 연구 업무 (To-Do) 3~5가지** (구체적 실행 항목)
+3. **기존 자료와 아이디어를 연결한 새로운 논문/강의안 제안 2가지**
+
+데이터:
+${JSON.stringify(summaryPayload, null, 2)}`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          geminiApiKey.trim()
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || 'Gemini API 호출에 실패했습니다.');
+      }
+
+      const text =
+        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+        '분석 결과를 생성하지 못했습니다.';
+      setAiResult(text);
+    } catch (err) {
+      console.error('AI 분석 오류:', err);
+      setAiError(err.message || 'AI 분석 중 오류가 발생했습니다.');
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -850,15 +932,83 @@ export default function App() {
                 </p>
               </div>
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleOpenNewTopic}
-                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer self-start sm:self-auto"
-                >
-                  + 새 연구주제 등록
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyInput(!showApiKeyInput)}
+                    className="px-3 py-2.5 bg-white text-slate-700 border border-slate-300 text-xs font-medium rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    {geminiApiKey ? '🔑 API 키 변경' : '🔑 Gemini API 키 설정'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAnalyzeWithAI}
+                    disabled={aiLoading}
+                    className="px-3.5 py-2.5 bg-sky-700 text-white text-sm font-medium rounded-lg hover:bg-sky-800 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {aiLoading ? 'AI 분석 중...' : '✨ AI 연구 분석'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenNewTopic}
+                    className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+                  >
+                    + 새 연구주제 등록
+                  </button>
+                </div>
               )}
             </div>
+
+            {/* 관리자 전용: Gemini API 키 입력 및 AI 분석 결과 */}
+            {isAdmin && showApiKeyInput && (
+              <div className="bg-white p-4 rounded-xl border border-sky-200 shadow-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Google Gemini API 키 (현재 브라우저에만 안전하게 저장됩니다)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyInput(false)}
+                    className="text-xs text-slate-400 hover:text-slate-700"
+                  >
+                    닫기
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  placeholder="AIzaSy... 형태의 Gemini API 키를 입력하세요"
+                  value={geminiApiKey}
+                  onChange={(e) => handleSaveApiKey(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+            )}
+
+            {isAdmin && aiError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-3 rounded-xl">
+                {aiError}
+              </div>
+            )}
+
+            {isAdmin && aiResult && (
+              <div className="bg-white border border-sky-200 rounded-xl p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-blue-800">
+                    ✨ AI 연구실 분석 &amp; 후속 업무 제안
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setAiResult('')}
+                    className="text-xs text-slate-400 hover:text-slate-700"
+                  >
+                    닫기
+                  </button>
+                </div>
+                <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                  {aiResult}
+                </div>
+              </div>
+            )}
 
             {/* 연구주제 작성/수정 폼 */}
             {isAdmin && showTopicForm && (
