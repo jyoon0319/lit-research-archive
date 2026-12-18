@@ -14,7 +14,7 @@ import {
 import { auth, googleProvider, db, ADMIN_EMAIL } from './firebase';
 
 const STATUS_STYLES = {
-  '아이디어': 'bg-amber-50 text-amber-800 border-amber-200',
+  '아이디어': 'bg-sky-50 text-blue-600 border-sky-200',
   '초고 작성 중': 'bg-sky-50 text-sky-800 border-sky-200',
   '검토 완료': 'bg-emerald-50 text-emerald-800 border-emerald-200',
 };
@@ -347,34 +347,34 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50 text-stone-900">
+    <div className="min-h-screen flex flex-col bg-sky-50/50 text-slate-900">
       {/* 상단 헤더 */}
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200">
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold tracking-wider uppercase text-amber-800">
+            <p className="text-xs font-semibold tracking-wider uppercase text-blue-600">
               English Linguistics Research Lab
             </p>
-            <h1 className="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               영어학 연구·수업자료 아카이브 &amp; 아이디어 노트
             </h1>
           </div>
 
           <div className="flex items-center gap-3 self-start sm:self-auto">
             {authLoading ? (
-              <span className="text-xs text-stone-400">로그인 확인 중...</span>
+              <span className="text-xs text-slate-400">로그인 확인 중...</span>
             ) : user ? (
               <div className="flex items-center gap-2.5">
                 <span
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
                     isAdmin
-                      ? 'bg-stone-900 text-white border-stone-900'
-                      : 'bg-stone-100 text-stone-700 border-stone-300'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-100 text-slate-700 border-slate-300'
                   }`}
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isAdmin ? 'bg-emerald-400' : 'bg-stone-400'
+                      isAdmin ? 'bg-emerald-400' : 'bg-slate-400'
                     }`}
                   />
                   {isAdmin ? '관리자' : '열람자'} ({user.email})
@@ -382,7 +382,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
                 >
                   로그아웃
                 </button>
@@ -397,13 +397,13 @@ export default function App() {
                   value={classSearchQuery}
                   onChange={(e) => setClassSearchQuery(e.target.value)}
                   placeholder="수업자료 제목, 과목명, 키워드로 검색..."
-                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                 />
                 {classSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setClassSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700"
                   >
                     지우기
                   </button>
@@ -414,7 +414,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowClassForm(!showClassForm)}
-                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
                 >
                   {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
                 </button>
@@ -430,8 +430,8 @@ export default function App() {
                   onClick={() => setSelectedClassTag(tag)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     selectedClassTag === tag
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   #{tag}
@@ -443,9 +443,9 @@ export default function App() {
             {isAdmin && showClassForm && (
               <form
                 onSubmit={handleAddClassMaterial}
-                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
               >
-                <h2 className="text-base font-bold text-stone-900">
+                <h2 className="text-base font-bold text-slate-900">
                   새 수업자료 등록
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -457,7 +457,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -466,7 +466,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -475,7 +475,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -484,7 +484,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="url"
@@ -493,7 +493,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
                 <textarea
@@ -503,19 +503,19 @@ export default function App() {
                   onChange={(e) =>
                     setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowClassForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
                   >
                     수업자료 저장
                   </button>
@@ -525,7 +525,7 @@ export default function App() {
 
             {/* 수업자료 카드 목록 */}
             {filteredClassMaterials.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
             ) : (
@@ -533,26 +533,26 @@ export default function App() {
                 {filteredClassMaterials.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                    className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">
+                      <div className="flex items-center justify-between text-xs text-sky-50/500">
+                        <span className="font-medium text-slate-700">
                           {item.course}
                         </span>
                         <span>{item.week}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
+                      <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -560,12 +560,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                       <a
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
                       >
                         {item.linkLabel || '수업자료 열기'} ↗
                       </a>
@@ -589,7 +589,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogin}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Google 로그인 (관리자용)
               </button>
@@ -598,14 +598,14 @@ export default function App() {
         </div>
 
         {/* 내비게이션 탭 */}
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-stone-100">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-slate-100">
           <button
             type="button"
             onClick={() => setActiveTab('archive')}
             className={`py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'archive'
-                ? 'border-amber-800 text-amber-900'
-                : 'border-transparent text-stone-500 hover:text-stone-800'
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-sky-50/500 hover:text-slate-800'
             }`}
           >
             연구 자료 아카이브 ({archives.length})
@@ -615,8 +615,8 @@ export default function App() {
             onClick={() => setActiveTab('class')}
             className={`py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'class'
-                ? 'border-amber-800 text-amber-900'
-                : 'border-transparent text-stone-500 hover:text-stone-800'
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-sky-50/500 hover:text-slate-800'
             }`}
           >
             수업자료 아카이브 ({classMaterials.length})
@@ -626,8 +626,8 @@ export default function App() {
             onClick={() => setActiveTab('ideas')}
             className={`py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'ideas'
-                ? 'border-amber-800 text-amber-900'
-                : 'border-transparent text-stone-500 hover:text-stone-800'
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-sky-50/500 hover:text-slate-800'
             }`}
           >
             콘텐츠 아이디어 &amp; 초고 ({ideas.length})
@@ -647,13 +647,13 @@ export default function App() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="논문 제목, 저자, 키워드로 검색..."
-                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700"
                   >
                     지우기
                   </button>
@@ -664,7 +664,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowArchiveForm(!showArchiveForm)}
-                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
                 >
                   {showArchiveForm ? '입력 닫기' : '+ 새 연구 자료 등록'}
                 </button>
@@ -680,8 +680,8 @@ export default function App() {
                   onClick={() => setSelectedTag(tag)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     selectedTag === tag
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   #{tag}
@@ -693,9 +693,9 @@ export default function App() {
             {isAdmin && showArchiveForm && (
               <form
                 onSubmit={handleAddArchive}
-                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
               >
-                <h2 className="text-base font-bold text-stone-900">
+                <h2 className="text-base font-bold text-slate-900">
                   새 연구 자료 등록
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -707,7 +707,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewArchive({ ...newArchive, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -716,7 +716,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewArchive({ ...newArchive, author: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -725,7 +725,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewArchive({ ...newArchive, year: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -734,7 +734,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewArchive({ ...newArchive, tags: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="url"
@@ -743,7 +743,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewArchive({ ...newArchive, link: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
                 <textarea
@@ -753,19 +753,19 @@ export default function App() {
                   onChange={(e) =>
                     setNewArchive({ ...newArchive, summary: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowArchiveForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
                   >
                     아카이브에 저장
                   </button>
@@ -775,7 +775,7 @@ export default function App() {
 
             {/* 연구 자료 카드 목록 */}
             {filteredArchives.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 연구 자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
             ) : activeTab === 'class' ? (
@@ -788,13 +788,13 @@ export default function App() {
                   value={classSearchQuery}
                   onChange={(e) => setClassSearchQuery(e.target.value)}
                   placeholder="수업자료 제목, 과목명, 키워드로 검색..."
-                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                 />
                 {classSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setClassSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700"
                   >
                     지우기
                   </button>
@@ -805,7 +805,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowClassForm(!showClassForm)}
-                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
                 >
                   {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
                 </button>
@@ -821,8 +821,8 @@ export default function App() {
                   onClick={() => setSelectedClassTag(tag)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     selectedClassTag === tag
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   #{tag}
@@ -834,9 +834,9 @@ export default function App() {
             {isAdmin && showClassForm && (
               <form
                 onSubmit={handleAddClassMaterial}
-                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
               >
-                <h2 className="text-base font-bold text-stone-900">
+                <h2 className="text-base font-bold text-slate-900">
                   새 수업자료 등록
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -848,7 +848,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -857,7 +857,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -866,7 +866,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -875,7 +875,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="url"
@@ -884,7 +884,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
                 <textarea
@@ -894,19 +894,19 @@ export default function App() {
                   onChange={(e) =>
                     setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowClassForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
                   >
                     수업자료 저장
                   </button>
@@ -916,7 +916,7 @@ export default function App() {
 
             {/* 수업자료 카드 목록 */}
             {filteredClassMaterials.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
             ) : (
@@ -924,26 +924,26 @@ export default function App() {
                 {filteredClassMaterials.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                    className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">
+                      <div className="flex items-center justify-between text-xs text-sky-50/500">
+                        <span className="font-medium text-slate-700">
                           {item.course}
                         </span>
                         <span>{item.week}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
+                      <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -951,12 +951,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                       <a
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
                       >
                         {item.linkLabel || '수업자료 열기'} ↗
                       </a>
@@ -981,26 +981,26 @@ export default function App() {
                 {filteredArchives.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                    className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">
+                      <div className="flex items-center justify-between text-xs text-sky-50/500">
+                        <span className="font-medium text-slate-700">
                           {item.author}
                         </span>
                         <span>{item.year}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
+                      <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -1008,12 +1008,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                       <a
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
                       >
                         {item.linkLabel || '원문 링크'} ↗
                       </a>
@@ -1043,13 +1043,13 @@ export default function App() {
                   value={classSearchQuery}
                   onChange={(e) => setClassSearchQuery(e.target.value)}
                   placeholder="수업자료 제목, 과목명, 키워드로 검색..."
-                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                 />
                 {classSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setClassSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700"
                   >
                     지우기
                   </button>
@@ -1060,7 +1060,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowClassForm(!showClassForm)}
-                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
                 >
                   {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
                 </button>
@@ -1076,8 +1076,8 @@ export default function App() {
                   onClick={() => setSelectedClassTag(tag)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     selectedClassTag === tag
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   #{tag}
@@ -1089,9 +1089,9 @@ export default function App() {
             {isAdmin && showClassForm && (
               <form
                 onSubmit={handleAddClassMaterial}
-                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
               >
-                <h2 className="text-base font-bold text-stone-900">
+                <h2 className="text-base font-bold text-slate-900">
                   새 수업자료 등록
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1103,7 +1103,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1112,7 +1112,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1121,7 +1121,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1130,7 +1130,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="url"
@@ -1139,7 +1139,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
                 <textarea
@@ -1149,19 +1149,19 @@ export default function App() {
                   onChange={(e) =>
                     setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowClassForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
                   >
                     수업자료 저장
                   </button>
@@ -1171,7 +1171,7 @@ export default function App() {
 
             {/* 수업자료 카드 목록 */}
             {filteredClassMaterials.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
             ) : (
@@ -1179,26 +1179,26 @@ export default function App() {
                 {filteredClassMaterials.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                    className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">
+                      <div className="flex items-center justify-between text-xs text-sky-50/500">
+                        <span className="font-medium text-slate-700">
                           {item.course}
                         </span>
                         <span>{item.week}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
+                      <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -1206,12 +1206,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                       <a
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
                       >
                         {item.linkLabel || '수업자료 열기'} ↗
                       </a>
@@ -1235,10 +1235,10 @@ export default function App() {
           <section className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-stone-900">
+                <h2 className="text-lg font-bold text-slate-900">
                   연구 아이디어 &amp; 초고 작업실
                 </h2>
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-sky-50/500">
                   {isAdmin
                     ? '강의안, 에세이, 논문 초고 아이디어를 자유롭게 기록하고 수정할 수 있습니다.'
                     : '공개된 연구 아이디어와 초고 목록입니다. (작성 및 수정은 관리자 로그인 후 가능합니다)'}
@@ -1248,7 +1248,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenNewIdea}
-                  className="px-4 py-2.5 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 transition-colors cursor-pointer self-start sm:self-auto"
+                  className="px-4 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors cursor-pointer self-start sm:self-auto"
                 >
                   + 새 아이디어 작성
                 </button>
@@ -1259,9 +1259,9 @@ export default function App() {
             {isAdmin && showIdeaForm && (
               <form
                 onSubmit={handleSaveIdea}
-                className="bg-white p-5 rounded-xl border border-stone-300 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-slate-300 shadow-sm space-y-4"
               >
-                <h3 className="text-base font-bold text-stone-900">
+                <h3 className="text-base font-bold text-slate-900">
                   {editingIdeaId ? '아이디어 / 초고 수정' : '새 아이디어 작성'}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1273,14 +1273,14 @@ export default function App() {
                     onChange={(e) =>
                       setIdeaForm({ ...ideaForm, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <select
                     value={ideaForm.status}
                     onChange={(e) =>
                       setIdeaForm({ ...ideaForm, status: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm bg-white"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                   >
                     <option value="아이디어">아이디어</option>
                     <option value="초고 작성 중">초고 작성 중</option>
@@ -1294,7 +1294,7 @@ export default function App() {
                   onChange={(e) =>
                     setIdeaForm({ ...ideaForm, tags: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <textarea
                   rows={5}
@@ -1303,19 +1303,19 @@ export default function App() {
                   onChange={(e) =>
                     setIdeaForm({ ...ideaForm, content: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm leading-relaxed"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm leading-relaxed"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowIdeaForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-stone-900 text-white text-sm font-medium rounded-lg hover:bg-stone-800 cursor-pointer"
+                    className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 cursor-pointer"
                   >
                     저장하기
                   </button>
@@ -1325,7 +1325,7 @@ export default function App() {
 
             {/* 아이디어 목록 */}
             {ideas.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 아이디어가 없습니다.
               </div>
             ) : activeTab === 'class' ? (
@@ -1338,13 +1338,13 @@ export default function App() {
                   value={classSearchQuery}
                   onChange={(e) => setClassSearchQuery(e.target.value)}
                   placeholder="수업자료 제목, 과목명, 키워드로 검색..."
-                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
                 />
                 {classSearchQuery && (
                   <button
                     type="button"
                     onClick={() => setClassSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700"
                   >
                     지우기
                   </button>
@@ -1355,7 +1355,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowClassForm(!showClassForm)}
-                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
                 >
                   {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
                 </button>
@@ -1371,8 +1371,8 @@ export default function App() {
                   onClick={() => setSelectedClassTag(tag)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     selectedClassTag === tag
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                   }`}
                 >
                   #{tag}
@@ -1384,9 +1384,9 @@ export default function App() {
             {isAdmin && showClassForm && (
               <form
                 onSubmit={handleAddClassMaterial}
-                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
               >
-                <h2 className="text-base font-bold text-stone-900">
+                <h2 className="text-base font-bold text-slate-900">
                   새 수업자료 등록
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1398,7 +1398,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
                     }
-                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1407,7 +1407,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1416,7 +1416,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="text"
@@ -1425,7 +1425,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                   <input
                     type="url"
@@ -1434,7 +1434,7 @@ export default function App() {
                     onChange={(e) =>
                       setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
                     }
-                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
                 <textarea
@@ -1444,19 +1444,19 @@ export default function App() {
                   onChange={(e) =>
                     setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowClassForm(false)}
-                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
                   >
                     수업자료 저장
                   </button>
@@ -1466,7 +1466,7 @@ export default function App() {
 
             {/* 수업자료 카드 목록 */}
             {filteredClassMaterials.length === 0 ? (
-              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sky-50/500 text-sm">
                 등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
             ) : (
@@ -1474,26 +1474,26 @@ export default function App() {
                 {filteredClassMaterials.map((item) => (
                   <article
                     key={item.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                    className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span className="font-medium text-stone-700">
+                      <div className="flex items-center justify-between text-xs text-sky-50/500">
+                        <span className="font-medium text-slate-700">
                           {item.course}
                         </span>
                         <span>{item.week}</span>
                       </div>
-                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
+                      <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -1501,12 +1501,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                       <a
                         href={item.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
                       >
                         {item.linkLabel || '수업자료 열기'} ↗
                       </a>
@@ -1531,19 +1531,19 @@ export default function App() {
                 {ideas.map((idea) => (
                   <article
                     key={idea.id}
-                    className="bg-white rounded-xl border border-stone-200 p-5 space-y-3"
+                    className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                             STATUS_STYLES[idea.status] ||
-                            'bg-stone-100 text-stone-700 border-stone-200'
+                            'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
                         >
                           {idea.status}
                         </span>
-                        <span className="text-xs text-stone-400">
+                        <span className="text-xs text-slate-400">
                           수정일: {idea.updatedAt}
                         </span>
                       </div>
@@ -1553,7 +1553,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleEditIdea(idea)}
-                            className="text-xs font-medium text-stone-600 hover:text-stone-900 cursor-pointer"
+                            className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
                           >
                             수정
                           </button>
@@ -1568,10 +1568,10 @@ export default function App() {
                       )}
                     </div>
 
-                    <h3 className="text-base sm:text-lg font-bold text-stone-900">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900">
                       {idea.title}
                     </h3>
-                    <p className="text-sm text-stone-700 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                       {idea.content}
                     </p>
 
@@ -1580,7 +1580,7 @@ export default function App() {
                         {idea.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                            className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
                           >
                             #{tag}
                           </span>
@@ -1595,7 +1595,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-stone-200 bg-white py-5 text-center text-xs text-stone-500">
+      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-sky-50/500">
         영어학 연구·수업자료 아카이브 · Firebase Auth &amp; Firestore 연동
       </footer>
     </div>
