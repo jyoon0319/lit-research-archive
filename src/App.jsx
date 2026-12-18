@@ -65,6 +65,10 @@ export default function App() {
   const [aiIdeaLoading, setAiIdeaLoading] = useState(false);
   const [aiIdeaError, setAiIdeaError] = useState('');
   const [aiGeneratedIdea, setAiGeneratedIdea] = useState(null); // { title, content, tags }
+  const [copiedId, setCopiedId] = useState('');
+  const [aiCompareLoading, setAiCompareLoading] = useState(false);
+  const [aiCompareResult, setAiCompareResult] = useState('');
+  const [aiCompareError, setAiCompareError] = useState('');
   const [topicForm, setTopicForm] = useState({
     title: '',
     stage: '자료수집',
@@ -89,6 +93,9 @@ export default function App() {
     link: '',
     linkLabel: '외부 자료 열기',
     visibility: 'public',
+    journal: '',
+    quote: '',
+    topicId: '',
   });
 
   // 수업자료 상태 (Firestore)
@@ -116,6 +123,7 @@ export default function App() {
     tags: '',
     content: '',
     visibility: 'private',
+    topicId: '',
   });
   const [showIdeaForm, setShowIdeaForm] = useState(false);
 
@@ -509,6 +517,81 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
     }
   };
 
+  const handleCopyCitation = (item, format) => {
+    const author = item.author || 'Unknown';
+    const year = item.year || 'n.d.';
+    const title = item.title || 'Untitled';
+    const journal = item.journal || 'Unpublished manuscript';
+    const text =
+      format === 'apa'
+        ? `${author} (${year}). ${title}. ${journal}. ${item.link || ''}`.trim()
+        : `@article{${item.id},\n  author = {${author}},\n  title = {${title}},\n  journal = {${journal}},\n  year = {${year}}\n}`;
+    navigator.clipboard?.writeText(text);
+    setCopiedId(`${item.id}-${format}`);
+    setTimeout(() => setCopiedId(''), 1800);
+  };
+
+  const handleToggleTopicSection = async (topic, sectionKey) => {
+    if (!isAdmin) return;
+    const current = topic.sections || {};
+    const updated = { ...current, [sectionKey]: !current[sectionKey] };
+    try {
+      await updateDoc(doc(db, 'topics', topic.id), { sections: updated });
+    } catch (err) {
+      console.error('섹션 체크리스트 저장 오류:', err);
+    }
+  };
+
+  const handleCompareArchivesWithAI = async () => {
+    if (!isAdmin || aiCompareLoading) return;
+    if (!geminiApiKey.trim()) {
+      setShowApiKeyInput(true);
+      setAiCompareError('먼저 Gemini API 키를 입력해 주세요.');
+      return;
+    }
+    if (filteredArchives.length === 0) {
+      setAiCompareError('비교할 연구 자료가 없습니다.');
+      return;
+    }
+    setAiCompareLoading(true);
+    setAiCompareError('');
+    setAiCompareResult('');
+
+    const payload = filteredArchives.slice(0, 10).map((a) => ({
+      title: a.title,
+      author: a.author,
+      year: a.year,
+      summary: a.summary,
+      quote: a.quote || '',
+    }));
+
+    const prompt = `당신은 영어학 문헌연구 전문가입니다. 아래 연구 자료들을 비교 분석하여 한국어로 깔끔한 비교 요약(각 문헌별 핵심 주장·방법론·우리 연구에의 시사점)을 작성해 주세요.\n\n자료:\n${JSON.stringify(payload, null, 2)}`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+          geminiApiKey.trim()
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(formatGeminiError(res.status, data?.error?.message));
+      }
+      setAiCompareResult(
+        data?.candidates?.[0]?.content?.parts?.[0]?.text || '비교 결과를 생성하지 못했습니다.'
+      );
+    } catch (err) {
+      setAiCompareError(err.message || 'AI 문헌 비교 중 오류가 발생했습니다.');
+    } finally {
+      setAiCompareLoading(false);
+    }
+  };
+
   const allTags = useMemo(() => {
     const tagSet = new Set();
     archives.forEach((item) => (item.tags || []).forEach((t) => tagSet.add(t)));
@@ -547,6 +630,9 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
         link: newArchive.link.trim() || 'https://scholar.google.com',
         linkLabel: newArchive.linkLabel.trim() || '외부 자료 열기',
         visibility: newArchive.visibility || 'public',
+        journal: newArchive.journal.trim(),
+        quote: newArchive.quote.trim(),
+        topicId: newArchive.topicId || '',
         createdAt: serverTimestamp(),
       });
       setNewArchive({
@@ -557,6 +643,10 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
         tags: '',
         link: '',
         linkLabel: '외부 자료 열기',
+        visibility: 'public',
+        journal: '',
+        quote: '',
+        topicId: '',
       });
       setShowTopicForm(false);
       setShowArchiveForm(false);
@@ -909,6 +999,11 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
+                      {item.quote && (
+                        <blockquote className="text-xs text-slate-700 bg-sky-50/70 border-l-3 border-blue-500 pl-3 py-2 rounded-r">
+                          “{item.quote}”
+                        </blockquote>
+                      )}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
@@ -1344,6 +1439,45 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                         </p>
                       )}
 
+                      {/* Scrivener 벤치마크: 논문 섹션별 작성 체크리스트 */}
+                      <div className="pt-2 border-t border-slate-100">
+                        <p className="text-xs font-semibold text-slate-500 mb-2">
+                          논문 섹션 체크리스트
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {['서론', '선행연구/이론', '자료분석', '결론/참고문헌'].map((sec) => {
+                            const checked = Boolean(topic.sections?.[sec]);
+                            return (
+                              <button
+                                key={sec}
+                                type="button"
+                                disabled={!isAdmin}
+                                onClick={() => handleToggleTopicSection(topic, sec)}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                                  checked
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                                } ${isAdmin ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+                              >
+                                {checked ? '☑' : '☐'} {sec}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Notion 벤치마크: 연결된 연구자료 & 아이디어 수 */}
+                      <div className="flex flex-wrap gap-2 text-xs text-slate-500 pt-1">
+                        <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded border border-sky-100">
+                          📚 연결된 연구자료:{' '}
+                          {archives.filter((a) => a.topicId === topic.id).length}건
+                        </span>
+                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-100">
+                          💡 연결된 아이디어:{' '}
+                          {ideas.filter((i) => i.topicId === topic.id).length}건
+                        </span>
+                      </div>
+
                       {(topic.tags || []).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-1">
                           {topic.tags.map((tag) => (
@@ -1386,15 +1520,51 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
               </div>
 
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowArchiveForm(!showArchiveForm)}
-                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer shrink-0"
-                >
-                  {showArchiveForm ? '입력 닫기' : '+ 새 연구 자료 등록'}
-                </button>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCompareArchivesWithAI}
+                    disabled={aiCompareLoading}
+                    className="px-3.5 py-2.5 bg-sky-700 text-white text-sm font-medium rounded-lg hover:bg-sky-800 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {aiCompareLoading ? '비교 분석 중...' : '📊 AI 문헌 비교표 생성'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowArchiveForm(!showArchiveForm)}
+                    className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+                  >
+                    {showArchiveForm ? '입력 닫기' : '+ 새 연구 자료 등록'}
+                  </button>
+                </div>
               )}
             </div>
+
+            {isAdmin && aiCompareError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3 py-2.5 rounded-lg">
+                {aiCompareError}
+              </div>
+            )}
+
+            {isAdmin && aiCompareResult && (
+              <div className="bg-white border border-sky-200 rounded-xl p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-blue-800">
+                    📊 AI 문헌 비교·요약 분석 (현재 필터 기준)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setAiCompareResult('')}
+                    className="text-xs text-slate-400 hover:text-slate-700"
+                  >
+                    닫기
+                  </button>
+                </div>
+                <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                  {aiCompareResult}
+                </div>
+              </div>
+            )}
 
             {/* 태그 필터 */}
             <div className="flex flex-wrap gap-2">
@@ -1470,7 +1640,39 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                     }
                     className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
+                  <input
+                    type="text"
+                    placeholder="학술지 / 출판사 (예: Language, Oxford)"
+                    value={newArchive.journal}
+                    onChange={(e) =>
+                      setNewArchive({ ...newArchive, journal: e.target.value })
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                  <select
+                    value={newArchive.topicId}
+                    onChange={(e) =>
+                      setNewArchive({ ...newArchive, topicId: e.target.value })
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="">연결할 연구주제 (선택 안 함)</option>
+                    {topics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        주제: {t.title}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+                <textarea
+                  rows={2}
+                  placeholder="핵심 인용구 / 문헌 메모 (Zotero 스타일)"
+                  value={newArchive.quote}
+                  onChange={(e) =>
+                    setNewArchive({ ...newArchive, quote: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
                 <textarea
                   rows={3}
                   placeholder="연구 요약 및 세미나 참고 사항"
@@ -1664,6 +1866,11 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
+                      {item.quote && (
+                        <blockquote className="text-xs text-slate-700 bg-sky-50/70 border-l-3 border-blue-500 pl-3 py-2 rounded-r">
+                          “{item.quote}”
+                        </blockquote>
+                      )}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
@@ -1721,6 +1928,11 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
+                      {item.quote && (
+                        <blockquote className="text-xs text-slate-700 bg-sky-50/70 border-l-3 border-blue-500 pl-3 py-2 rounded-r">
+                          “{item.quote}”
+                        </blockquote>
+                      )}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
@@ -1733,15 +1945,31 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
-                      >
-                        {item.linkLabel || '원문 링크'} ↗
-                      </a>
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-900"
+                        >
+                          {item.linkLabel || '원문 링크'} ↗
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCitation(item, 'apa')}
+                          className="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                        >
+                          {copiedId === `${item.id}-apa` ? '✓ APA 복사됨' : '📋 APA'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCitation(item, 'bibtex')}
+                          className="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                        >
+                          {copiedId === `${item.id}-bibtex` ? '✓ BibTeX 복사됨' : '📋 BibTeX'}
+                        </button>
+                      </div>
 
                       {isAdmin && (
                         <button
@@ -1919,6 +2147,11 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
+                      {item.quote && (
+                        <blockquote className="text-xs text-slate-700 bg-sky-50/70 border-l-3 border-blue-500 pl-3 py-2 rounded-r">
+                          “{item.quote}”
+                        </blockquote>
+                      )}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
@@ -2330,6 +2563,11 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                       <p className="text-sm text-slate-600 leading-relaxed">
                         {item.summary}
                       </p>
+                      {item.quote && (
+                        <blockquote className="text-xs text-slate-700 bg-sky-50/70 border-l-3 border-blue-500 pl-3 py-2 rounded-r">
+                          “{item.quote}”
+                        </blockquote>
+                      )}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(item.tags || []).map((tag) => (
                           <span
