@@ -20,7 +20,7 @@ const STATUS_STYLES = {
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('archive'); // 'archive' | 'ideas'
+  const [activeTab, setActiveTab] = useState('archive'); // 'archive' | 'class' | 'ideas'
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -39,6 +39,21 @@ export default function App() {
     tags: '',
     link: '',
     linkLabel: '외부 자료 열기',
+  });
+
+  // 수업자료 상태 (Firestore)
+  const [classMaterials, setClassMaterials] = useState([]);
+  const [classSearchQuery, setClassSearchQuery] = useState('');
+  const [selectedClassTag, setSelectedClassTag] = useState('전체');
+  const [showClassForm, setShowClassForm] = useState(false);
+  const [newClassMaterial, setNewClassMaterial] = useState({
+    title: '',
+    course: '',
+    week: '',
+    summary: '',
+    tags: '',
+    link: '',
+    linkLabel: '수업자료 열기',
   });
 
   // 아이디어/초고 상태 (Firestore)
@@ -80,6 +95,25 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Firestore 실시간 구독: 수업자료
+  useEffect(() => {
+    const q = query(collection(db, 'classMaterials'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+        }));
+        setClassMaterials(items);
+      },
+      (err) => {
+        console.error('수업자료 불러오기 오류:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
   // Firestore 실시간 구독: 아이디어/초고
   useEffect(() => {
     const q = query(collection(db, 'ideas'), orderBy('createdAt', 'desc'));
@@ -112,6 +146,7 @@ export default function App() {
     try {
       await signOut(auth);
       setShowArchiveForm(false);
+      setShowClassForm(false);
       setShowIdeaForm(false);
     } catch (err) {
       console.error('로그아웃 오류:', err);
@@ -178,6 +213,70 @@ export default function App() {
       await deleteDoc(doc(db, 'archives', id));
     } catch (err) {
       console.error('연구 자료 삭제 오류:', err);
+      alert('삭제 권한이 없거나 오류가 발생했습니다.');
+    }
+  };
+
+  const allClassTags = useMemo(() => {
+    const tagSet = new Set();
+    classMaterials.forEach((item) => (item.tags || []).forEach((t) => tagSet.add(t)));
+    return ['전체', ...Array.from(tagSet)];
+  }, [classMaterials]);
+
+  const filteredClassMaterials = useMemo(() => {
+    return classMaterials.filter((item) => {
+      const tags = item.tags || [];
+      const matchesTag = selectedClassTag === '전체' || tags.includes(selectedClassTag);
+      const q = classSearchQuery.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.summary || '').toLowerCase().includes(q) ||
+        (item.course || '').toLowerCase().includes(q) ||
+        tags.some((t) => t.toLowerCase().includes(q));
+      return matchesTag && matchesQuery;
+    });
+  }, [classMaterials, selectedClassTag, classSearchQuery]);
+
+  const handleAddClassMaterial = async (e) => {
+    e.preventDefault();
+    if (!isAdmin || !newClassMaterial.title.trim()) return;
+    try {
+      await addDoc(collection(db, 'classMaterials'), {
+        title: newClassMaterial.title.trim(),
+        course: newClassMaterial.course.trim() || '영어학 강의',
+        week: newClassMaterial.week.trim() || '',
+        summary: newClassMaterial.summary.trim(),
+        tags: newClassMaterial.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        link: newClassMaterial.link.trim() || 'https://scholar.google.com',
+        linkLabel: newClassMaterial.linkLabel.trim() || '수업자료 열기',
+        createdAt: serverTimestamp(),
+      });
+      setNewClassMaterial({
+        title: '',
+        course: '',
+        week: '',
+        summary: '',
+        tags: '',
+        link: '',
+        linkLabel: '수업자료 열기',
+      });
+      setShowClassForm(false);
+    } catch (err) {
+      console.error('수업자료 저장 오류:', err);
+      alert('저장 권한이 없거나 오류가 발생했습니다.');
+    }
+  };
+
+  const handleDeleteClassMaterial = async (id) => {
+    if (!isAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'classMaterials', id));
+    } catch (err) {
+      console.error('수업자료 삭제 오류:', err);
       alert('삭제 권한이 없거나 오류가 발생했습니다.');
     }
   };
@@ -254,10 +353,10 @@ export default function App() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <p className="text-xs font-semibold tracking-wider uppercase text-amber-800">
-              English Literature Research Lab
+              English Linguistics Research Lab
             </p>
             <h1 className="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
-              영문학 연구 아카이브 &amp; 아이디어 노트
+              영어학 연구·수업자료 아카이브 &amp; 아이디어 노트
             </h1>
           </div>
 
@@ -288,7 +387,205 @@ export default function App() {
                   로그아웃
                 </button>
               </div>
+            ) : activeTab === 'class' ? (
+          <section className="space-y-6">
+            {/* 검색 및 관리자 추가 버튼 */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={classSearchQuery}
+                  onChange={(e) => setClassSearchQuery(e.target.value)}
+                  placeholder="수업자료 제목, 과목명, 키워드로 검색..."
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                />
+                {classSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setClassSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                  >
+                    지우기
+                  </button>
+                )}
+              </div>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowClassForm(!showClassForm)}
+                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                >
+                  {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
+                </button>
+              )}
+            </div>
+
+            {/* 태그 필터 */}
+            <div className="flex flex-wrap gap-2">
+              {allClassTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedClassTag(tag)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    selectedClassTag === tag
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+
+            {/* 관리자 전용: 새 수업자료 등록 폼 */}
+            {isAdmin && showClassForm && (
+              <form
+                onSubmit={handleAddClassMaterial}
+                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+              >
+                <h2 className="text-base font-bold text-stone-900">
+                  새 수업자료 등록
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="수업자료 제목 *"
+                    value={newClassMaterial.title}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
+                    }
+                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="과목명 (예: 영어통사론)"
+                    value={newClassMaterial.course}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="주차 / 학기 (예: 2026-1학기 3주차)"
+                    value={newClassMaterial.week}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="태그 (쉼표로 구분: 통사론, to부정사)"
+                    value={newClassMaterial.tags}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="url"
+                    placeholder="강의안/유인물 링크 (https://...)"
+                    value={newClassMaterial.link}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder="수업자료 설명 및 과제 안내"
+                  value={newClassMaterial.summary}
+                  onChange={(e) =>
+                    setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClassForm(false)}
+                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                  >
+                    수업자료 저장
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 수업자료 카드 목록 */}
+            {filteredClassMaterials.length === 0 ? (
+              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+                등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
+              </div>
             ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {filteredClassMaterials.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span className="font-medium text-stone-700">
+                          {item.course}
+                        </span>
+                        <span>{item.week}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-stone-600 leading-relaxed">
+                        {item.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(item.tags || []).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                      >
+                        {item.linkLabel || '수업자료 열기'} ↗
+                      </a>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClassMaterial(item.id)}
+                          className="text-xs text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
               <button
                 type="button"
                 onClick={handleLogin}
@@ -312,6 +609,17 @@ export default function App() {
             }`}
           >
             연구 자료 아카이브 ({archives.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('class')}
+            className={`py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'class'
+                ? 'border-amber-800 text-amber-900'
+                : 'border-transparent text-stone-500 hover:text-stone-800'
+            }`}
+          >
+            수업자료 아카이브 ({classMaterials.length})
           </button>
           <button
             type="button"
@@ -470,7 +778,205 @@ export default function App() {
               <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
                 등록된 연구 자료가 없거나 검색 조건에 맞는 자료가 없습니다.
               </div>
+            ) : activeTab === 'class' ? (
+          <section className="space-y-6">
+            {/* 검색 및 관리자 추가 버튼 */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={classSearchQuery}
+                  onChange={(e) => setClassSearchQuery(e.target.value)}
+                  placeholder="수업자료 제목, 과목명, 키워드로 검색..."
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                />
+                {classSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setClassSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                  >
+                    지우기
+                  </button>
+                )}
+              </div>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowClassForm(!showClassForm)}
+                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                >
+                  {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
+                </button>
+              )}
+            </div>
+
+            {/* 태그 필터 */}
+            <div className="flex flex-wrap gap-2">
+              {allClassTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedClassTag(tag)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    selectedClassTag === tag
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+
+            {/* 관리자 전용: 새 수업자료 등록 폼 */}
+            {isAdmin && showClassForm && (
+              <form
+                onSubmit={handleAddClassMaterial}
+                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+              >
+                <h2 className="text-base font-bold text-stone-900">
+                  새 수업자료 등록
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="수업자료 제목 *"
+                    value={newClassMaterial.title}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
+                    }
+                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="과목명 (예: 영어통사론)"
+                    value={newClassMaterial.course}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="주차 / 학기 (예: 2026-1학기 3주차)"
+                    value={newClassMaterial.week}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="태그 (쉼표로 구분: 통사론, to부정사)"
+                    value={newClassMaterial.tags}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="url"
+                    placeholder="강의안/유인물 링크 (https://...)"
+                    value={newClassMaterial.link}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder="수업자료 설명 및 과제 안내"
+                  value={newClassMaterial.summary}
+                  onChange={(e) =>
+                    setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClassForm(false)}
+                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                  >
+                    수업자료 저장
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 수업자료 카드 목록 */}
+            {filteredClassMaterials.length === 0 ? (
+              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+                등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
+              </div>
             ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {filteredClassMaterials.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span className="font-medium text-stone-700">
+                          {item.course}
+                        </span>
+                        <span>{item.week}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-stone-600 leading-relaxed">
+                        {item.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(item.tags || []).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                      >
+                        {item.linkLabel || '수업자료 열기'} ↗
+                      </a>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClassMaterial(item.id)}
+                          className="text-xs text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {filteredArchives.map((item) => (
                   <article
@@ -516,6 +1022,204 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleDeleteArchive(item.id)}
+                          className="text-xs text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : activeTab === 'class' ? (
+          <section className="space-y-6">
+            {/* 검색 및 관리자 추가 버튼 */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={classSearchQuery}
+                  onChange={(e) => setClassSearchQuery(e.target.value)}
+                  placeholder="수업자료 제목, 과목명, 키워드로 검색..."
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                />
+                {classSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setClassSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                  >
+                    지우기
+                  </button>
+                )}
+              </div>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowClassForm(!showClassForm)}
+                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                >
+                  {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
+                </button>
+              )}
+            </div>
+
+            {/* 태그 필터 */}
+            <div className="flex flex-wrap gap-2">
+              {allClassTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedClassTag(tag)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    selectedClassTag === tag
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+
+            {/* 관리자 전용: 새 수업자료 등록 폼 */}
+            {isAdmin && showClassForm && (
+              <form
+                onSubmit={handleAddClassMaterial}
+                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+              >
+                <h2 className="text-base font-bold text-stone-900">
+                  새 수업자료 등록
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="수업자료 제목 *"
+                    value={newClassMaterial.title}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
+                    }
+                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="과목명 (예: 영어통사론)"
+                    value={newClassMaterial.course}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="주차 / 학기 (예: 2026-1학기 3주차)"
+                    value={newClassMaterial.week}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="태그 (쉼표로 구분: 통사론, to부정사)"
+                    value={newClassMaterial.tags}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="url"
+                    placeholder="강의안/유인물 링크 (https://...)"
+                    value={newClassMaterial.link}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder="수업자료 설명 및 과제 안내"
+                  value={newClassMaterial.summary}
+                  onChange={(e) =>
+                    setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClassForm(false)}
+                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                  >
+                    수업자료 저장
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 수업자료 카드 목록 */}
+            {filteredClassMaterials.length === 0 ? (
+              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+                등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {filteredClassMaterials.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span className="font-medium text-stone-700">
+                          {item.course}
+                        </span>
+                        <span>{item.week}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-stone-600 leading-relaxed">
+                        {item.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(item.tags || []).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                      >
+                        {item.linkLabel || '수업자료 열기'} ↗
+                      </a>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClassMaterial(item.id)}
                           className="text-xs text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
                         >
                           삭제
@@ -624,7 +1328,205 @@ export default function App() {
               <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
                 등록된 아이디어가 없습니다.
               </div>
+            ) : activeTab === 'class' ? (
+          <section className="space-y-6">
+            {/* 검색 및 관리자 추가 버튼 */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={classSearchQuery}
+                  onChange={(e) => setClassSearchQuery(e.target.value)}
+                  placeholder="수업자료 제목, 과목명, 키워드로 검색..."
+                  className="w-full pl-4 pr-10 py-2.5 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
+                />
+                {classSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setClassSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700"
+                  >
+                    지우기
+                  </button>
+                )}
+              </div>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowClassForm(!showClassForm)}
+                  className="px-4 py-2.5 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
+                >
+                  {showClassForm ? '입력 닫기' : '+ 새 수업자료 등록'}
+                </button>
+              )}
+            </div>
+
+            {/* 태그 필터 */}
+            <div className="flex flex-wrap gap-2">
+              {allClassTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedClassTag(tag)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    selectedClassTag === tag
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+
+            {/* 관리자 전용: 새 수업자료 등록 폼 */}
+            {isAdmin && showClassForm && (
+              <form
+                onSubmit={handleAddClassMaterial}
+                className="bg-white p-5 rounded-xl border border-amber-200 shadow-sm space-y-4"
+              >
+                <h2 className="text-base font-bold text-stone-900">
+                  새 수업자료 등록
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="수업자료 제목 *"
+                    value={newClassMaterial.title}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, title: e.target.value })
+                    }
+                    className="sm:col-span-2 px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="과목명 (예: 영어통사론)"
+                    value={newClassMaterial.course}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, course: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="주차 / 학기 (예: 2026-1학기 3주차)"
+                    value={newClassMaterial.week}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, week: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="태그 (쉼표로 구분: 통사론, to부정사)"
+                    value={newClassMaterial.tags}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, tags: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                  <input
+                    type="url"
+                    placeholder="강의안/유인물 링크 (https://...)"
+                    value={newClassMaterial.link}
+                    onChange={(e) =>
+                      setNewClassMaterial({ ...newClassMaterial, link: e.target.value })
+                    }
+                    className="px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder="수업자료 설명 및 과제 안내"
+                  value={newClassMaterial.summary}
+                  onChange={(e) =>
+                    setNewClassMaterial({ ...newClassMaterial, summary: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClassForm(false)}
+                    className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-amber-800 text-white text-sm font-medium rounded-lg hover:bg-amber-900 cursor-pointer"
+                  >
+                    수업자료 저장
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 수업자료 카드 목록 */}
+            {filteredClassMaterials.length === 0 ? (
+              <div className="bg-white rounded-xl border border-stone-200 p-10 text-center text-stone-500 text-sm">
+                등록된 수업자료가 없거나 검색 조건에 맞는 자료가 없습니다.
+              </div>
             ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {filteredClassMaterials.map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white rounded-xl border border-stone-200 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span className="font-medium text-stone-700">
+                          {item.course}
+                        </span>
+                        <span>{item.week}</span>
+                      </div>
+                      <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-stone-600 leading-relaxed">
+                        {item.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(item.tags || []).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 bg-stone-100 text-stone-600 rounded text-xs"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between">
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 hover:text-amber-950"
+                      >
+                        {item.linkLabel || '수업자료 열기'} ↗
+                      </a>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClassMaterial(item.id)}
+                          className="text-xs text-rose-600 hover:text-rose-800 font-medium cursor-pointer"
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
               <div className="space-y-4">
                 {ideas.map((idea) => (
                   <article
@@ -694,7 +1596,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-5 text-center text-xs text-stone-500">
-        영문학 연구 아카이브 · Firebase Auth &amp; Firestore 연동
+        영어학 연구·수업자료 아카이브 · Firebase Auth &amp; Firestore 연동
       </footer>
     </div>
   );
