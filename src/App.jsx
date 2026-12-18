@@ -15,16 +15,55 @@ import { auth, googleProvider, db, ADMIN_EMAIL } from './firebase';
 
 const STATUS_STYLES = {
   '아이디어': 'bg-sky-50 text-blue-600 border-sky-200',
-  '초고 작성 중': 'bg-sky-50 text-sky-800 border-sky-200',
+  '초고 작성 중': 'bg-blue-50 text-blue-800 border-blue-200',
   '검토 완료': 'bg-emerald-50 text-emerald-800 border-emerald-200',
 };
 
+const VISIBILITY_LABELS = {
+  public: { label: '전체 공개', style: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  lab: { label: '연구실 전용', style: 'bg-sky-50 text-sky-700 border-sky-200' },
+  private: { label: '비공개', style: 'bg-slate-100 text-slate-700 border-slate-300' },
+};
+
+const TOPIC_STAGES = ['자료수집', '분석', '초고 작성', '투고/수정', '게재 완료'];
+
+const STAGE_STYLES = {
+  '자료수집': 'bg-slate-100 text-slate-700 border-slate-300',
+  '분석': 'bg-sky-50 text-sky-800 border-sky-200',
+  '초고 작성': 'bg-blue-50 text-blue-800 border-blue-200',
+  '투고/수정': 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  '게재 완료': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+};
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('archive'); // 'archive' | 'class' | 'ideas'
+  const [activeTab, setActiveTab] = useState('topics'); // 'topics' | 'archive' | 'class' | 'ideas'
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
   const isAdmin = Boolean(user && user.email === ADMIN_EMAIL);
+  const isLabMember = Boolean(user);
+
+  const canView = (item) => {
+    const v = item.visibility || 'public';
+    if (v === 'public') return true;
+    if (v === 'lab') return isAdmin || isLabMember;
+    if (v === 'private') return isAdmin;
+    return false;
+  };
+
+  // 연구주제 통합 관리 상태 (Firestore)
+  const [topics, setTopics] = useState([]);
+  const [showTopicForm, setShowTopicForm] = useState(false);
+  const [editingTopicId, setEditingTopicId] = useState(null);
+  const [topicForm, setTopicForm] = useState({
+    title: '',
+    stage: '자료수집',
+    progress: 20,
+    visibility: 'private',
+    paperStatus: '',
+    nextTask: '',
+    tags: '',
+  });
 
   // 연구 자료 상태 (Firestore)
   const [archives, setArchives] = useState([]);
@@ -39,6 +78,7 @@ export default function App() {
     tags: '',
     link: '',
     linkLabel: '외부 자료 열기',
+    visibility: 'public',
   });
 
   // 수업자료 상태 (Firestore)
@@ -54,6 +94,7 @@ export default function App() {
     tags: '',
     link: '',
     linkLabel: '수업자료 열기',
+    visibility: 'public',
   });
 
   // 아이디어/초고 상태 (Firestore)
@@ -64,6 +105,7 @@ export default function App() {
     status: '아이디어',
     tags: '',
     content: '',
+    visibility: 'private',
   });
   const [showIdeaForm, setShowIdeaForm] = useState(false);
 
@@ -73,6 +115,25 @@ export default function App() {
       setUser(currentUser);
       setAuthLoading(false);
     });
+    return () => unsubscribe();
+  }, []);
+
+  // Firestore 실시간 구독: 연구주제 통합 관리
+  useEffect(() => {
+    const q = query(collection(db, 'topics'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+        }));
+        setTopics(items);
+      },
+      (err) => {
+        console.error('연구주제 불러오기 오류:', err);
+      }
+    );
     return () => unsubscribe();
   }, []);
 
@@ -145,11 +206,97 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      setShowTopicForm(false);
       setShowArchiveForm(false);
       setShowClassForm(false);
       setShowIdeaForm(false);
     } catch (err) {
       console.error('로그아웃 오류:', err);
+    }
+  };
+
+  const visibleTopics = useMemo(() => topics.filter(canView), [topics, user]);
+  const visibleIdeas = useMemo(() => ideas.filter(canView), [ideas, user]);
+
+  const handleOpenNewTopic = () => {
+    if (!isAdmin) return;
+    setEditingTopicId(null);
+    setTopicForm({
+      title: '',
+      stage: '자료수집',
+      progress: 20,
+      visibility: 'private',
+      paperStatus: '',
+      nextTask: '',
+      tags: '',
+    });
+    setShowTopicForm(true);
+  };
+
+  const handleEditTopic = (topic) => {
+    if (!isAdmin) return;
+    setEditingTopicId(topic.id);
+    setTopicForm({
+      title: topic.title || '',
+      stage: topic.stage || '자료수집',
+      progress: Number(topic.progress ?? 20),
+      visibility: topic.visibility || 'private',
+      paperStatus: topic.paperStatus || '',
+      nextTask: topic.nextTask || '',
+      tags: (topic.tags || []).join(', '),
+    });
+    setShowTopicForm(true);
+  };
+
+  const handleSaveTopic = async (e) => {
+    e.preventDefault();
+    if (!isAdmin || !topicForm.title.trim()) return;
+    const parsedTags = topicForm.tags
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const today = new Date().toISOString().slice(0, 10);
+
+    try {
+      if (editingTopicId) {
+        await updateDoc(doc(db, 'topics', editingTopicId), {
+          title: topicForm.title.trim(),
+          stage: topicForm.stage,
+          progress: Number(topicForm.progress),
+          visibility: topicForm.visibility,
+          paperStatus: topicForm.paperStatus.trim(),
+          nextTask: topicForm.nextTask.trim(),
+          tags: parsedTags,
+          updatedAt: today,
+        });
+      } else {
+        await addDoc(collection(db, 'topics'), {
+          title: topicForm.title.trim(),
+          stage: topicForm.stage,
+          progress: Number(topicForm.progress),
+          visibility: topicForm.visibility,
+          paperStatus: topicForm.paperStatus.trim(),
+          nextTask: topicForm.nextTask.trim(),
+          tags: parsedTags,
+          updatedAt: today,
+          createdAt: serverTimestamp(),
+        });
+      }
+      setShowTopicForm(false);
+      setEditingTopicId(null);
+    } catch (err) {
+      console.error('연구주제 저장 오류:', err);
+      alert('저장 권한이 없거나 오류가 발생했습니다.');
+    }
+  };
+
+  const handleDeleteTopic = async (id) => {
+    if (!isAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'topics', id));
+    } catch (err) {
+      console.error('연구주제 삭제 오류:', err);
+      alert('삭제 권한이 없거나 오류가 발생했습니다.');
     }
   };
 
@@ -161,6 +308,7 @@ export default function App() {
 
   const filteredArchives = useMemo(() => {
     return archives.filter((item) => {
+      if (!canView(item)) return false;
       const tags = item.tags || [];
       const matchesTag = selectedTag === '전체' || tags.includes(selectedTag);
       const q = searchQuery.trim().toLowerCase();
@@ -189,6 +337,7 @@ export default function App() {
           .filter(Boolean),
         link: newArchive.link.trim() || 'https://scholar.google.com',
         linkLabel: newArchive.linkLabel.trim() || '외부 자료 열기',
+        visibility: newArchive.visibility || 'public',
         createdAt: serverTimestamp(),
       });
       setNewArchive({
@@ -200,6 +349,7 @@ export default function App() {
         link: '',
         linkLabel: '외부 자료 열기',
       });
+      setShowTopicForm(false);
       setShowArchiveForm(false);
     } catch (err) {
       console.error('연구 자료 저장 오류:', err);
@@ -225,6 +375,7 @@ export default function App() {
 
   const filteredClassMaterials = useMemo(() => {
     return classMaterials.filter((item) => {
+      if (!canView(item)) return false;
       const tags = item.tags || [];
       const matchesTag = selectedClassTag === '전체' || tags.includes(selectedClassTag);
       const q = classSearchQuery.trim().toLowerCase();
@@ -253,6 +404,7 @@ export default function App() {
           .filter(Boolean),
         link: newClassMaterial.link.trim() || 'https://scholar.google.com',
         linkLabel: newClassMaterial.linkLabel.trim() || '수업자료 열기',
+        visibility: newClassMaterial.visibility || 'public',
         createdAt: serverTimestamp(),
       });
       setNewClassMaterial({
@@ -598,7 +750,18 @@ export default function App() {
         </div>
 
         {/* 내비게이션 탭 */}
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex gap-6 border-t border-slate-100">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-wrap gap-4 sm:gap-6 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={() => setActiveTab('topics')}
+            className={`py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'topics'
+                ? 'border-blue-600 text-blue-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            연구주제 통합 관리 ({visibleTopics.length})
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('archive')}
@@ -637,7 +800,281 @@ export default function App() {
 
       {/* 메인 콘텐츠 */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
-        {activeTab === 'archive' ? (
+        {activeTab === 'topics' ? (
+          <section className="space-y-6">
+            {/* 상단 요약 대시보드 */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white rounded-xl border border-slate-200 p-4">
+                <p className="text-xs text-slate-500">전체 연구주제</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">
+                  {visibleTopics.length}
+                </p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-4">
+                <p className="text-xs text-slate-500">진행 중 (초고/투고)</p>
+                <p className="text-2xl font-bold text-blue-600 mt-1">
+                  {
+                    visibleTopics.filter(
+                      (t) => t.stage === '초고 작성' || t.stage === '투고/수정'
+                    ).length
+                  }
+                </p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-4">
+                <p className="text-xs text-slate-500">게재 완료</p>
+                <p className="text-2xl font-bold text-emerald-600 mt-1">
+                  {visibleTopics.filter((t) => t.stage === '게재 완료').length}
+                </p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-4">
+                <p className="text-xs text-slate-500">평균 진행률</p>
+                <p className="text-2xl font-bold text-sky-700 mt-1">
+                  {visibleTopics.length > 0
+                    ? Math.round(
+                        visibleTopics.reduce((acc, t) => acc + Number(t.progress || 0), 0) /
+                          visibleTopics.length
+                      )
+                    : 0}
+                  %
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  연구주제별 진행현황 &amp; 논문 작성 통합 관리
+                </h2>
+                <p className="text-sm text-slate-500">
+                  각 연구주제의 단계, 진행률, 논문 작성 현황과 다음 할 일을 한눈에 관리합니다.
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleOpenNewTopic}
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer self-start sm:self-auto"
+                >
+                  + 새 연구주제 등록
+                </button>
+              )}
+            </div>
+
+            {/* 연구주제 작성/수정 폼 */}
+            {isAdmin && showTopicForm && (
+              <form
+                onSubmit={handleSaveTopic}
+                className="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-4"
+              >
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingTopicId ? '연구주제 수정' : '새 연구주제 등록'}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="연구주제명 *"
+                    value={topicForm.title}
+                    onChange={(e) =>
+                      setTopicForm({ ...topicForm, title: e.target.value })
+                    }
+                    className="sm:col-span-3 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                  <select
+                    value={topicForm.stage}
+                    onChange={(e) =>
+                      setTopicForm({ ...topicForm, stage: e.target.value })
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    {TOPIC_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        단계: {st}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                    <span className="text-slate-500 text-xs shrink-0">
+                      진행률 ({topicForm.progress}%)
+                    </span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value={topicForm.progress}
+                      onChange={(e) =>
+                        setTopicForm({ ...topicForm, progress: Number(e.target.value) })
+                      }
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <select
+                    value={topicForm.visibility}
+                    onChange={(e) =>
+                      setTopicForm({ ...topicForm, visibility: e.target.value })
+                    }
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="private">공개 범위: 비공개 (관리자)</option>
+                    <option value="lab">공개 범위: 연구실 전용</option>
+                    <option value="public">공개 범위: 전체 공개</option>
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  placeholder="논문 작성 현황 (예: 서론·이론적 배경 1차 탈고, 저널 투고 준비 중)"
+                  value={topicForm.paperStatus}
+                  onChange={(e) =>
+                    setTopicForm({ ...topicForm, paperStatus: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="다음 할 일 / 후속 연구 업무 (예: 코퍼스 예문 20건 추가 분석)"
+                  value={topicForm.nextTask}
+                  onChange={(e) =>
+                    setTopicForm({ ...topicForm, nextTask: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="태그 (쉼표로 구분: 통사론, 코퍼스)"
+                  value={topicForm.tags}
+                  onChange={(e) =>
+                    setTopicForm({ ...topicForm, tags: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTopicForm(false)}
+                    className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 cursor-pointer"
+                  >
+                    저장하기
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 연구주제 목록 */}
+            {visibleTopics.length === 0 ? (
+              <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
+                열람 가능한 연구주제가 없습니다.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {visibleTopics.map((topic) => {
+                  const vis = VISIBILITY_LABELS[topic.visibility || 'public'];
+                  return (
+                    <article
+                      key={topic.id}
+                      className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                              STAGE_STYLES[topic.stage] ||
+                              'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {topic.stage}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-medium border ${vis.style}`}
+                          >
+                            {vis.label}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            수정일: {topic.updatedAt}
+                          </span>
+                        </div>
+
+                        {isAdmin && (
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleEditTopic(topic)}
+                              className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                            >
+                              수정
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTopic(topic.id)}
+                              className="text-xs font-medium text-rose-600 hover:text-rose-800 cursor-pointer"
+                            >
+                              삭제
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                        {topic.title}
+                      </h3>
+
+                      {/* 진행률 바 */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-xs text-slate-500">
+                          <span>진행률</span>
+                          <span className="font-semibold text-blue-700">
+                            {topic.progress ?? 0}%
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-blue-600 rounded-full transition-all"
+                            style={{ width: `${topic.progress ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {topic.paperStatus && (
+                        <p className="text-sm text-slate-700">
+                          <span className="font-semibold text-slate-900">
+                            논문 현황:
+                          </span>{' '}
+                          {topic.paperStatus}
+                        </p>
+                      )}
+
+                      {topic.nextTask && (
+                        <p className="text-sm text-blue-800 bg-sky-50 px-3 py-2 rounded-lg border border-sky-100">
+                          <span className="font-semibold">다음 할 일:</span>{' '}
+                          {topic.nextTask}
+                        </p>
+                      )}
+
+                      {(topic.tags || []).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {topic.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : activeTab === 'archive' ? (
           <section className="space-y-6">
             {/* 검색 및 관리자 추가 버튼 */}
             <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
