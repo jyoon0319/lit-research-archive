@@ -60,6 +60,11 @@ export default function App() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState('');
   const [aiError, setAiError] = useState('');
+  const [aiSourceType, setAiSourceType] = useState('topic'); // 'topic' | 'archive'
+  const [aiSourceId, setAiSourceId] = useState('');
+  const [aiIdeaLoading, setAiIdeaLoading] = useState(false);
+  const [aiIdeaError, setAiIdeaError] = useState('');
+  const [aiGeneratedIdea, setAiGeneratedIdea] = useState(null); // { title, content, tags }
   const [topicForm, setTopicForm] = useState({
     title: '',
     stage: '자료수집',
@@ -310,6 +315,128 @@ export default function App() {
     localStorage.setItem('gemini_api_key', val.trim());
   };
 
+  const handleClearApiKey = () => {
+    setGeminiApiKey('');
+    localStorage.removeItem('gemini_api_key');
+  };
+
+  const formatGeminiError = (status, message) => {
+    if (status === 400 || status === 401 || status === 403) {
+      return `API 키가 올바르지 않거나 권한이 없습니다 (오류 코드: ${status}). 키를 다시 확인해 주세요.`;
+    }
+    if (status === 429) {
+      return '요청 한도(무료 사용량)를 초과했습니다 (429). 잠시 후 다시 시도해 주세요.';
+    }
+    if (status >= 500) {
+      return `Google AI 서버에 일시적인 오류가 발생했습니다 (${status}). 잠시 후 다시 시도해 주세요.`;
+    }
+    return message || 'AI 요청 중 알 수 없는 오류가 발생했습니다.';
+  };
+
+  const handleGenerateIdeaWithAI = async () => {
+    if (!isAdmin || aiIdeaLoading) return;
+    if (!geminiApiKey.trim()) {
+      setShowApiKeyInput(true);
+      setAiIdeaError('Gemini API 키가 입력되지 않았습니다. 먼저 API 키를 입력해 주세요.');
+      return;
+    }
+
+    let contextText = '';
+    if (aiSourceType === 'topic' && aiSourceId) {
+      const found = topics.find((t) => t.id === aiSourceId);
+      if (found) {
+        contextText = `선택한 연구주제: ${found.title}\n진행단계: ${found.stage}\n논문현황: ${found.paperStatus || '없음'}\n다음 할 일: ${found.nextTask || '없음'}`;
+      }
+    } else if (aiSourceType === 'archive' && aiSourceId) {
+      const found = archives.find((a) => a.id === aiSourceId);
+      if (found) {
+        contextText = `선택한 연구자료: ${found.title}\n저자: ${found.author}\n요약: ${found.summary || '없음'}\n태그: ${(found.tags || []).join(', ')}`;
+      }
+    }
+
+    if (!contextText) {
+      contextText = '영어학 연구실의 최신 연구 흐름(통사론, 의미론, 코퍼스, 영어교육 등)에 맞는 새로운 논문/강의안 아이디어';
+    }
+
+    setAiIdeaLoading(true);
+    setAiIdeaError('');
+    setAiGeneratedIdea(null);
+
+    const prompt = `당신은 영어학 교수님의 연구 조교입니다. 아래 맥락을 바탕으로 새로운 콘텐츠 아이디어 또는 논문/강의안 초고를 작성해 주세요.
+반드시 아래 JSON 형식으로만 응답하세요 (마크다운 코드블록 없이 순수 JSON만 출력):
+{"title": "제목", "tags": ["태그1", "태그2"], "content": "구체적인 초고 및 아이디어 본문 (3~5문단)"}
+
+맥락:
+${contextText}`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+          geminiApiKey.trim()
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(formatGeminiError(res.status, data?.error?.message));
+      }
+
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = rawText.replace(/```json|```/g, '').trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        parsed = {
+          title: 'AI 생성 연구 아이디어 초고',
+          tags: ['AI생성', '영어학'],
+          content: rawText,
+        };
+      }
+      setAiGeneratedIdea({
+        title: parsed.title || 'AI 생성 연구 아이디어 초고',
+        tags: Array.isArray(parsed.tags) ? parsed.tags : ['AI생성'],
+        content: parsed.content || rawText,
+      });
+    } catch (err) {
+      if (err.name === 'TypeError') {
+        setAiIdeaError('네트워크 연결에 문제가 있습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+      } else {
+        setAiIdeaError(err.message || 'AI 초고 생성 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setAiIdeaLoading(false);
+    }
+  };
+
+  const handleSaveGeneratedIdeaToFirestore = async () => {
+    if (!isAdmin || !aiGeneratedIdea) return;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      await addDoc(collection(db, 'ideas'), {
+        title: aiGeneratedIdea.title,
+        status: '아이디어',
+        tags: aiGeneratedIdea.tags,
+        content: aiGeneratedIdea.content,
+        visibility: 'private',
+        updatedAt: today,
+        createdAt: serverTimestamp(),
+      });
+      setAiGeneratedIdea(null);
+      alert('AI가 생성한 초고가 Firestore에 저장되었습니다!');
+    } catch (err) {
+      console.error('AI 초고 저장 오류:', err);
+      alert('Firestore 저장 중 오류가 발생했습니다.');
+    }
+  };
+
   const handleAnalyzeWithAI = async () => {
     if (!isAdmin) return;
     if (!geminiApiKey.trim()) {
@@ -353,7 +480,7 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
 
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
           geminiApiKey.trim()
         )}`,
         {
@@ -974,13 +1101,24 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                     닫기
                   </button>
                 </div>
-                <input
-                  type="password"
-                  placeholder="AIzaSy... 형태의 Gemini API 키를 입력하세요"
-                  value={geminiApiKey}
-                  onChange={(e) => handleSaveApiKey(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    placeholder="AIzaSy... 형태의 Gemini API 키를 입력하세요"
+                    value={geminiApiKey}
+                    onChange={(e) => handleSaveApiKey(e.target.value)}
+                    className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                  {geminiApiKey && (
+                    <button
+                      type="button"
+                      onClick={handleClearApiKey}
+                      className="px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium hover:bg-rose-100 cursor-pointer shrink-0"
+                    >
+                      키 초기화
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1835,12 +1973,128 @@ ${JSON.stringify(summaryPayload, null, 2)}`;
                 <button
                   type="button"
                   onClick={handleOpenNewIdea}
-                  className="px-4 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors cursor-pointer self-start sm:self-auto"
+                  className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer self-start sm:self-auto"
                 >
                   + 새 아이디어 작성
                 </button>
               )}
             </div>
+
+            {/* 관리자 전용: AI 초고/아이디어 생성 패널 */}
+            {isAdmin && (
+              <div className="bg-white p-5 rounded-xl border border-sky-200 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-blue-800">
+                      ✨ Gemini AI 초고 &amp; 아이디어 자동 생성
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      연구주제나 기존 연구자료를 선택하면 gemini-3.5-flash-lite가 초고를 작성해 줍니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyInput(!showApiKeyInput)}
+                    className="px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg hover:bg-slate-100 cursor-pointer"
+                  >
+                    {geminiApiKey ? '🔑 API 키 변경/삭제' : '🔑 Gemini API 키 설정'}
+                  </button>
+                </div>
+
+                {showApiKeyInput && (
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      placeholder="AIzaSy... 형태의 Gemini API 키를 입력하세요"
+                      value={geminiApiKey}
+                      onChange={(e) => handleSaveApiKey(e.target.value)}
+                      className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                    {geminiApiKey && (
+                      <button
+                        type="button"
+                        onClick={handleClearApiKey}
+                        className="px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium hover:bg-rose-100 cursor-pointer shrink-0"
+                      >
+                        키 초기화
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <select
+                    value={aiSourceType}
+                    onChange={(e) => {
+                      setAiSourceType(e.target.value);
+                      setAiSourceId('');
+                    }}
+                    className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="topic">기준: 연구주제 선택</option>
+                    <option value="archive">기준: 연구자료 선택</option>
+                  </select>
+
+                  <select
+                    value={aiSourceId}
+                    onChange={(e) => setAiSourceId(e.target.value)}
+                    className="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="">
+                      (선택 안 함 — 영어학 일반 연구 아이디어 생성)
+                    </option>
+                    {aiSourceType === 'topic'
+                      ? topics.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            [주제] {t.title}
+                          </option>
+                        ))
+                      : archives.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            [자료] {a.title}
+                          </option>
+                        ))}
+                  </select>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleGenerateIdeaWithAI}
+                    disabled={aiIdeaLoading}
+                    className="px-4 py-2 bg-sky-700 text-white text-sm font-medium rounded-lg hover:bg-sky-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {aiIdeaLoading ? 'AI 초고 생성 중...' : '✨ AI 초고 생성하기'}
+                  </button>
+                </div>
+
+                {aiIdeaError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3 py-2.5 rounded-lg">
+                    {aiIdeaError}
+                  </div>
+                )}
+
+                {aiGeneratedIdea && (
+                  <div className="bg-sky-50/60 border border-sky-200 rounded-xl p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {aiGeneratedIdea.title}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={handleSaveGeneratedIdeaToFirestore}
+                        className="px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 cursor-pointer shrink-0"
+                      >
+                        💾 이 초고를 Firestore에 바로 저장
+                      </button>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                      {aiGeneratedIdea.content}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 아이디어 작성/수정 폼 (관리자 전용) */}
             {isAdmin && showIdeaForm && (
