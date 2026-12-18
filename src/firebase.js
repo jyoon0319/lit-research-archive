@@ -11,8 +11,8 @@ const firebaseConfig = {
   appId: "1:462101328119:web:57e844ad9b38b94a4123f2",
 };
 
-// 관리자 전용 Google 이메일 (필요 시 본인 Google 이메일로 수정하세요)
-export const ADMIN_EMAIL = 'jyoon@gnu.ac.kr';
+// 관리자 전용 Google 이메일
+export const ADMIN_EMAIL = 'jayeichyoon@gmail.com';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
